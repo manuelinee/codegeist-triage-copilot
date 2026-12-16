@@ -1,0 +1,179 @@
+modules:
+  rovo:mcp:
+    - key: triage-copilot-server
+      name: Triage Copilot
+      tools:
+        - find-stale-issues
+        - find-unassigned-issues
+        - find-blocked-issues
+        - sprint-health-summary
+        - find-user
+        - assign-issue
+        - set-issue-priority
+  action:
+    - key: find-stale-issues
+      name: Find stale issues
+      function: find-stale-issues-fn
+      actionVerb: GET
+      description: >
+        Find Jira issues that have not been updated for a given number of days
+        and are still open. Returns the stale issues with a suggested next action.
+      inputs:
+        project:
+          title: Project key
+          type: string
+          description: Jira project key, e.g. TRI. Leave empty to search all projects.
+        daysStale:
+          title: Days stale
+          type: integer
+          description: An issue counts as stale when it has not been updated for at least this many days. Default 14.
+        maxResults:
+          title: Maximum results
+          type: integer
+          description: Maximum number of issues to return. Capped at 50.
+    - key: find-unassigned-issues
+      name: Find unassigned issues
+      function: find-unassigned-fn
+      actionVerb: GET
+      description: >
+        Find open Jira issues that have no assignee. Returns the unassigned issues
+        with a suggested next action.
+      inputs:
+        project:
+          title: Project key
+          type: string
+          description: Jira project key, e.g. TRI. Leave empty to search all projects.
+        maxResults:
+          title: Maximum results
+          type: integer
+          description: Maximum number of issues to return. Capped at 50.
+    - key: find-blocked-issues
+      name: Find blocked issues
+      function: find-blocked-issues-fn
+      actionVerb: GET
+      description: >
+        Find Jira issues that are blocked: flagged as impediments, blocked by an
+        unresolved linked issue, or in a blocked status. Returns the blocked
+        issues with the blocker named.
+      inputs:
+        project:
+          title: Project key
+          type: string
+          description: Jira project key, e.g. TRI. Leave empty to search all projects.
+        maxResults:
+          title: Maximum results
+          type: integer
+          description: Maximum number of issues to return. Capped at 50.
+    - key: sprint-health-summary
+      name: Sprint health summary
+      function: sprint-health-fn
+      actionVerb: GET
+      description: >
+        Summarize the active sprint: issue counts by status, blockers, and
+        at-risk issues that need attention before the sprint ends.
+      inputs:
+        boardId:
+          title: Board ID
+          type: integer
+          description: Jira board ID whose active sprint to summarize. Use either boardId or project.
+        project:
+          title: Project key
+          type: string
+          description: Jira project key. Use either project or boardId.
+        maxResults:
+          title: Maximum results
+          type: integer
+          description: Maximum number of issues to consider. Capped at 50.
+    - key: find-user
+      name: Find user
+      function: find-user-fn
+      actionVerb: GET
+      description: >
+        Find a Jira user by name or email and return their accountId, so
+        assign-issue never has to guess one.
+      inputs:
+        query:
+          title: Search query
+          type: string
+          required: true
+          description: Full or partial display name or email address of the user.
+        maxResults:
+          title: Maximum results
+          type: integer
+          description: Maximum number of users to return. Capped at 50.
+    - key: assign-issue
+      name: Assign issue
+      function: assign-issue-fn
+      actionVerb: UPDATE
+      description: >
+        Assign a Jira issue to a user. Use find-user first to get the accountId.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Issue key, e.g. TRI-123.
+        accountId:
+          title: Account ID
+          type: string
+          required: true
+          description: Atlassian accountId of the user, from find-user.
+    - key: set-issue-priority
+      name: Set issue priority
+      function: set-issue-priority-fn
+      actionVerb: UPDATE
+      description: >
+        Set the priority of a Jira issue.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Issue key, e.g. TRI-123.
+        priority:
+          title: Priority
+          type: string
+          required: true
+          description: One of Highest, High, Medium, Low, Lowest.
+          enum:
+            - Highest
+            - High
+            - Medium
+            - Low
+            - Lowest
+  function:
+    - key: find-stale-issues-fn
+      handler: index.findStaleIssues
+    - key: find-unassigned-fn
+      handler: index.findUnassignedIssues
+    - key: find-blocked-issues-fn
+      handler: index.findBlockedIssues
+    - key: sprint-health-fn
+      handler: index.sprintHealthSummary
+    - key: find-user-fn
+      handler: index.findUser
+    - key: assign-issue-fn
+      handler: index.assignIssue
+    - key: set-issue-priority-fn
+      handler: index.setIssuePriority
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/e5f46675-324d-4f70-bca7-04326b3bf86e
+  rovo:
+    tag: triage
+    description: Find stale, blocked and unassigned Jira issues and suggest the next triage action
+    keywords:
+      - triage
+      - jira
+      - stale
+      - blocked
+permissions:
+  scopes:
+    - read:board-scope:jira-software
+    - read:jira-user
+    - read:jira-work
+    - read:sprint:jira-software
+    - write:jira-work
